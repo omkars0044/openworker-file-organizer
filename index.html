@@ -262,6 +262,14 @@
         min-width: 0;
       }
     }
+    #preferences { border:none;border-radius:20px;color:#212039;width:min(510px,94vw);padding:26px; }
+    dialog::backdrop{background:#19132e66}
+    #preferences fieldset{margin:20px 0;padding:0;border:0;min-width:0}
+    #preferences legend{font-weight:600;margin-bottom:6px}
+    #preferences label{display:flex;gap:10px;align-items:center;cursor:pointer;padding:12px;border-radius:10px;border:1px solid #dedbe9;margin:6px 0;font-weight:400}
+    #preferences label:has(:checked){background:#f3efff;border-color:#8269e9}
+    #preferences input{width:16px;flex-shrink:0;margin:0;accent-color:#6048db}
+    #preferences button{padding:12px 16px;font-size:14px}
   </style>
   <header>
     <div class="brand">
@@ -342,8 +350,8 @@
       <div class="intro">
         <h1>Organize your files</h1>
         <p>
-          Bring every file to the top level, remove the empty folders, then sort
-          everything into new folders by type.
+          Scan files locally and sort them by type. Review each confidential
+          move before it happens.
         </p>
       </div>
       <label for="path">Directory</label>
@@ -418,12 +426,108 @@
     </section>
     <footer>Powered by OpenWorker Harness · Files stay on this device</footer>
   </main>
+  <dialog
+    aria-labelledby="question"
+    style="
+      border: 0;
+      border-radius: 16px;
+      padding: 26px;
+      width: min(460px, 92%);
+      color: #212039;
+    "
+  >
+    <h2 id="question">Move this file to Confidential?</h2>
+    <p id="reason" style="margin: 12px 0"></p>
+    <div
+      style="
+        overflow-wrap: anywhere;
+        background: #f4f2ff;
+        padding: 14px;
+        border-radius: 10px;
+      "
+    >
+      <code id="source"></code><br />↓<br /><code id="destination"></code>
+    </div>
+    <small
+      >Skipping leaves this file where it is. The original contents stay
+      unchanged.</small
+    >
+    <div style="display: flex; gap: 10px; margin-top: 20px">
+      <button
+        id="skip"
+        autofocus
+        style="background: #eceaf8; color: #302766; padding: 12px"
+      >
+        Skip file
+      </button>
+      <button id="allow" style="padding: 12px">Approve move</button>
+    </div>
+  </dialog>
+  <dialog id="preferences" aria-labelledby="pref-title">
+    <h2 id="pref-title">How should I sort your files?</h2>
+    <small>These choices apply to all folders on this device for your account. I'll use defaults for new situations. Confidential moves still need approval.</small>
+    <div id="questions"></div>
+    <div style="display:flex;gap:12px;justify-content:flex-end">
+      <button id="cancelPrefs" style="background:#efecf9;color:#403477">Cancel run</button>
+      <button id="savePrefs">Save and organize</button>
+    </div>
+  </dialog>
   <script>
     const $ = (s) => document.querySelector(s),
       log = $("#log"),
       pill = $(".pill"),
       rows = new Map();
     let controller, stage;
+    const dialog = $("dialog");
+    async function preferences({questions,requestId}) {
+      const modal=$("#preferences"), wrap=$("#questions");
+      pill.textContent="Choose sorting preferences";
+      wrap.replaceChildren();
+      for(const {title,key,options} of questions){
+        const field=document.createElement("fieldset");
+        const legend=document.createElement("legend");
+        legend.textContent=title;
+        field.append(legend);
+        options.forEach(([value,text],i)=>{
+          const label=document.createElement("label"), radio=document.createElement("input");
+          radio.type="radio";radio.name=key;radio.value=value;radio.checked=i===0;
+          label.append(radio,document.createTextNode(text));
+          field.append(label);
+        });
+        wrap.append(field);
+      }
+      const saved=await new Promise(resolve=>{
+        $("#cancelPrefs").onclick=()=>modal.close("cancel");
+        $("#savePrefs").onclick=()=>modal.close("save");
+        modal.returnValue="cancel";
+        modal.onclose=()=>resolve(modal.returnValue==="save");
+        modal.showModal();
+      });
+      if(!saved){controller.abort();throw Error("Cancelled");}
+      const answers=Object.fromEntries([...wrap.querySelectorAll("input:checked")].map(r=>[r.name,r.value]));
+      const response=await fetch("/decision",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:requestId,answers}),signal:controller.signal});
+      if(!response.ok)throw Error("Could not submit sorting choices.");
+    }
+    async function decide(request) {
+      $("#source").textContent = request.from;
+      $("#destination").textContent = request.to;
+      $("#reason").textContent = request.reason;
+      pill.textContent = "Awaiting approval";
+      const allow = await new Promise((resolve) => {
+        $("#skip").onclick = () => dialog.close("skip");
+        $("#allow").onclick = () => dialog.close("allow");
+        dialog.returnValue = "skip";
+        dialog.onclose = () => resolve(dialog.returnValue === "allow");
+        dialog.showModal();
+      });
+      const response = await fetch("/decision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: request.id, allow }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw Error("Approval expired. Run again.");
+    }
     function update(e) {
       if (e.error) throw Error(e.error);
       if (e.stage) stage = e.stage;
@@ -453,7 +557,10 @@
             Object.entries(e.folders)
               .map(([k, v]) => k + " (" + v + ")")
               .join("   ·   ")
-          : "This directory is empty.";
+          : "No files moved.";
+      if (e.skipped?.length)
+        $("#summary").textContent +=
+          " · Skipped and left in place: " + e.skipped.join(", ");
     }
     $("form").onsubmit = async (ev) => {
       ev.preventDefault();
@@ -486,7 +593,13 @@
         )) {
           const lines = (pending + chunk).split("\n");
           pending = lines.pop();
-          for (const line of lines) update(JSON.parse(line));
+          for (const line of lines) {
+            if (!line) continue;
+            const event = JSON.parse(line);
+            if(event.questions) await preferences(event);
+            else if (event.approval) await decide({...event.approval,id:event.requestId});
+            else update(event);
+          }
         }
         if (stage !== "Complete")
           throw Error("Connection closed before verification.");

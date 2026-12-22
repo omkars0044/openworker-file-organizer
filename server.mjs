@@ -1,10 +1,11 @@
-import { start } from "./agent.mjs";
+import { start, validAnswers } from "./agent.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 const html = await readFile(new URL("./index.html", import.meta.url));
-const app = await start();
-let job, origin;
+const app = await start({memoryDir:process.env.ORGANIZER_MEMORY_DIR});
+import { randomUUID } from "node:crypto";
+let job, origin, pending;
 const server = createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader(
@@ -18,11 +19,31 @@ const server = createServer(async (req, res) => {
       .end(html);
   if (
     req.method !== "POST" ||
-    req.url !== "/organize" ||
+    !["/organize", "/decision"].includes(req.url) ||
     req.headers.origin !== origin ||
     req.headers["content-type"] !== "application/json"
   )
     return res.writeHead(403).end();
+  if (req.url === "/decision") {
+    try {
+      let body = "";
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 512) throw Error();
+      }
+      const decision = JSON.parse(body);
+      if (
+        !pending ||
+        pending.id !== decision.id ||
+        !pending.valid(decision)
+      )
+        return res.writeHead(409).end();
+      pending.finish(decision);
+      return res.writeHead(204).end();
+    } catch {
+      return res.writeHead(400).end();
+    }
+  }
   if (job) return res.writeHead(409).end("Another run is in progress.");
   const controller = (job = new AbortController());
   res.on("close", () => controller.abort());
@@ -37,7 +58,25 @@ const server = createServer(async (req, res) => {
       if (body.length > 8192) throw Error("Path too long");
     }
     res.writeHead(200, { "Content-Type": "application/x-ndjson" });
-    await app.organize(JSON.parse(body).path, emit, controller.signal);
+    function ask(payload, valid) {
+      const signal = controller.signal;
+      signal.throwIfAborted();
+      return new Promise((resolve) => {
+        const id = randomUUID();
+        const abort = () => finish(false);
+        function finish(decision) {
+          signal.removeEventListener("abort", abort);
+          pending = null;
+          resolve(signal.aborted ? null : decision);
+        }
+        pending = { id, finish, valid };
+        signal.addEventListener("abort", abort, { once: true });
+        emit({ ...payload, requestId:id });
+      });
+    }
+    const approve=async move=>(await ask({approval:move},d=>typeof d.allow==="boolean"))?.allow===true;
+    const choose=async questions=>(await ask({questions},d=>validAnswers(questions,d.answers)))?.answers;
+    await app.organize(JSON.parse(body).path, emit, controller.signal, approve,choose);
   } catch (error) {
     emit({
       error:
