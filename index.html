@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>File Organizer · OpenWorker</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f7f7fb;
+      color: #212039;
+      font:
+        15px "Segoe UI",
+        sans-serif;
+    }
+    main,
+    header {
+      width: min(940px, 92%);
+      margin: auto;
+    }
+    header,
+    .row,
+    button,
+    .brand,
+    .badge,
+    .entry,
+    .input {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      height: 92px;
+    }
+    .brand {
+      font-size: 20px;
+      letter-spacing: -0.7px;
+      font-weight: 700;
+    }
+    .badge {
+      font-size: 13px;
+      color: #57576a;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      background: #2eac80;
+      border-radius: 100%;
+      box-shadow: 0 0 0 4px #dcf3e9;
+    }
+    section {
+      border-radius: 22px;
+      background: white;
+      border: 1px solid #e2e1ed;
+      box-shadow: 0 4px 10px #211b5004;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .hero {
+      background: linear-gradient(115deg, #f1eeff, #e8e5ff);
+      position: relative;
+      padding: 39px 40px 32px;
+      border-color: #ded9fc;
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.1;
+      letter-spacing: -2px;
+      margin: 0 0 14px;
+      font-weight: 650;
+    }
+    p {
+      color: #605f76;
+      line-height: 1.6;
+      margin: 0;
+    }
+    .intro {
+      max-width: 58%;
+      font-size: 16px;
+      min-height: 161px;
+    }
+    .art {
+      position: absolute;
+      width: 32%;
+      height: 206px;
+      right: 4%;
+      top: 10px;
+    }
+    form {
+      display: flex;
+      gap: 12px;
+      margin-top: 9px;
+      position: relative;
+    }
+    label {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .input {
+      background: white;
+      flex: 1;
+      border: 1px solid #d3cee8;
+      border-radius: 12px;
+      padding: 0 16px;
+      min-width: 0;
+      color: #746b9d;
+    }
+    .input:focus-within {
+      outline: 2px solid #7863ff;
+    }
+    input {
+      font:
+        16px Consolas,
+        monospace;
+      padding: 17px 0;
+      width: 100%;
+      border: none;
+      outline: none;
+      color: #272543;
+      min-width: 0;
+    }
+    button {
+      cursor: pointer;
+      border: 0;
+      border-radius: 12px;
+      padding: 0 27px;
+      background: #6048db;
+      color: white;
+      font: 600 16px "Segoe UI";
+      justify-content: center;
+      box-shadow: 0 3px 6px #38239e22;
+    }
+    button:hover {
+      background: #4f36c9;
+    }
+    small {
+      display: block;
+      font-size: 13px;
+      color: #625f7c;
+      margin-top: 13px;
+    }
+    .row {
+      padding: 22px 26px;
+      border-bottom: 1px solid #ecebf3;
+    }
+    h2 {
+      font-size: 18px;
+      letter-spacing: -0.4px;
+      margin: 0;
+    }
+    .pill {
+      background: #f2f2f7;
+      color: #64637b;
+      border-radius: 28px;
+      font-size: 13px;
+      padding: 5px 13px;
+      font-weight: 500;
+    }
+    .busy {
+      color: #6048db;
+      background: #efecff;
+    }
+    .empty {
+      padding: 42px 12px 48px;
+      text-align: center;
+    }
+    .empty svg {
+      background: #f1effc;
+      padding: 13px;
+      border-radius: 16px;
+      margin-bottom: 13px;
+    }
+    .empty p {
+      font-size: 14px;
+      margin-top: 5px;
+    }
+    #log {
+      max-height: 360px;
+      overflow: auto;
+    }
+    .entry {
+      padding: 14px 24px;
+      border-bottom: 1px solid #f0eff7;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    .entry code {
+      color: #6048db;
+      min-width: 185px;
+    }
+    .entry span {
+      flex: 1;
+    }
+    .entry i {
+      font-style: normal;
+      color: #198063;
+    }
+    .entry i.bad,
+    #error {
+      color: #ab304d;
+    }
+    #error:not(:empty),
+    #summary:not(:empty) {
+      padding: 18px 25px;
+      background: #faf9ff;
+      line-height: 1.7;
+    }
+    footer {
+      text-align: center;
+      color: #79788d;
+      font-size: 13px;
+      margin: 26px 0;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 680px) {
+      .hero {
+        padding: 25px 20px;
+      }
+      .intro {
+        max-width: 100%;
+        min-height: 0;
+        margin-bottom: 25px;
+      }
+      .art {
+        display: none;
+      }
+      form,
+      .entry {
+        flex-wrap: wrap;
+      }
+      button {
+        width: 100%;
+        height: 50px;
+      }
+      .input,
+      .entry span {
+        flex-basis: 100%;
+      }
+      header {
+        height: 74px;
+      }
+      .brand {
+        font-size: 17px;
+      }
+      .badge {
+        font-size: 12px;
+      }
+      .row {
+        padding: 18px;
+      }
+      .entry code {
+        min-width: 0;
+      }
+    }
+  </style>
+  <header>
+    <div class="brand">
+      <svg width="35" height="35" viewBox="0 0 36 36">
+        <rect width="36" height="36" rx="10" fill="#624bdd" />
+        <path
+          fill="#fff"
+          d="M7 11Q7 9 9 9H15L18 12H27Q29 12 29 14V25Q29 27 27 27H9Q7 27 7 25Z"
+        />
+        <path d="M7 16h22" stroke="#624bdd" stroke-width="2" /></svg
+      >File Organizer
+    </div>
+    <div class="badge"><b class="dot"></b>Local agent</div>
+  </header>
+  <main>
+    <section class="hero">
+      <svg class="art" viewBox="0 0 300 210" aria-hidden="true">
+        <defs>
+          <linearGradient id="front" x2=".3" y2="1">
+            <stop stop-color="#a996ff" />
+            <stop offset="1" stop-color="#7054ec" />
+          </linearGradient>
+          <filter id="blur"><feGaussianBlur stdDeviation="6" /></filter>
+        </defs>
+        <ellipse
+          cx="154"
+          cy="183"
+          rx="99"
+          ry="9"
+          filter="url(#blur)"
+          fill="#5844ac"
+          opacity=".2"
+        />
+        <ellipse
+          cx="149"
+          cy="110"
+          rx="145"
+          ry="55"
+          transform="rotate(-19 149 110)"
+          fill="none"
+          stroke="#b5a9ee"
+          stroke-dasharray="4 6"
+        />
+        <g transform="rotate(-6 150 110)">
+          <path
+            fill="#5941c7"
+            d="M58 68Q58 56 70 56H120L139 75H224Q235 75 235 86V166Q235 181 220 181H73Q58 181 58 166Z"
+          />
+          <g transform="rotate(-10 132 95)">
+            <rect x="91" y="33" width="94" height="114" rx="9" fill="#ffc872" />
+            <circle cx="114" cy="55" r="9" fill="#fff4c9" />
+          </g>
+          <g transform="rotate(16 166 90)">
+            <rect x="132" y="23" width="89" height="119" rx="9" fill="#fff" />
+            <path
+              d="M149 44H184M149 57H206M149 70H201"
+              stroke="#c9c1f8"
+              stroke-width="6"
+              stroke-linecap="round"
+            />
+          </g>
+          <path
+            fill="url(#front)"
+            stroke="#c4baff"
+            d="M58 166L48 96Q46 84 58 84H129L145 96H238Q251 96 248 109L235 169Q233 182 219 182H74Q60 182 58 166Z"
+          />
+          <path
+            fill="white"
+            d="M148 113Q150 132 169 134Q150 136 148 155Q146 136 127 134Q146 132 148 113Z"
+          />
+        </g>
+        <path
+          fill="#775beb"
+          d="M42 22Q44 36 57 38Q44 40 42 54Q40 40 27 38Q40 36 42 22M264 123Q266 134 277 136Q266 138 264 149Q262 138 251 136Q262 134 264 123"
+        />
+        <circle fill="#ffa74c" cx="259" cy="46" r="5" />
+      </svg>
+      <div class="intro">
+        <h1>Organize your files</h1>
+        <p>
+          Bring every file to the top level, remove the empty folders, then sort
+          everything into new folders by type.
+        </p>
+      </div>
+      <label for="path">Directory</label>
+      <form>
+        <div class="input">
+          <svg
+            width="23"
+            height="23"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z"
+            /></svg
+          ><input
+            id="path"
+            value="Downloads/"
+            required
+            spellcheck="false"
+            autocomplete="off"
+          />
+        </div>
+        <button>
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M10 3L12.5 10L20 13L12.5 15.5L10 23L7.5 15.5L1 13L7.5 10Z M19 1V8M15.5 4.5H22.5"
+            /></svg
+          ><span>Organize</span>
+        </button>
+      </form>
+      <small
+        >Use a full path or a folder in your home directory. Changes happen
+        immediately and can’t be undone here.</small
+      >
+    </section>
+    <section>
+      <div class="row">
+        <h2>Agent activity</h2>
+        <div class="pill" role="status">Ready</div>
+      </div>
+      <div class="empty">
+        <svg
+          width="54"
+          height="54"
+          viewBox="0 0 24 24"
+          stroke="#7260d9"
+          stroke-width="1.7"
+          fill="none"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="2" y="3" width="20" height="18" rx="3" />
+          <path d="M6 8L10 12L6 16M13 16H18" />
+        </svg>
+        <div><strong>Waiting to start</strong></div>
+        <p>Each tool call will appear here as the agent works.</p>
+      </div>
+      <div id="error" role="alert"></div>
+      <div id="summary"></div>
+      <div id="log"></div>
+    </section>
+    <footer>Powered by OpenWorker Harness · Files stay on this device</footer>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      log = $("#log"),
+      pill = $(".pill"),
+      rows = new Map();
+    let controller, stage;
+    function update(e) {
+      if (e.error) throw Error(e.error);
+      if (e.stage) stage = e.stage;
+      if (e.id) {
+        let row = rows.get(e.id);
+        if (!row) {
+          const follow =
+            log.scrollHeight - log.clientHeight - log.scrollTop < 40;
+          row = document.createElement("div");
+          row.className = "entry";
+          row.innerHTML = "<code></code><span></span><i></i>";
+          row.children[0].textContent = e.name;
+          row.children[1].textContent =
+            e.args.path ?? e.args.from + " → " + e.args.to;
+          rows.set(e.id, row);
+          log.append(row);
+          if (follow) log.scrollTop = log.scrollHeight;
+        }
+        row.lastChild.textContent = e.status;
+        row.lastChild.className = e.status === "failed" ? "bad" : "";
+      }
+      pill.textContent = stage + " · " + rows.size + " calls";
+      if (e.folders)
+        $("#summary").textContent = e.total
+          ? e.total +
+            " files organized · " +
+            Object.entries(e.folders)
+              .map(([k, v]) => k + " (" + v + ")")
+              .join("   ·   ")
+          : "This directory is empty.";
+    }
+    $("form").onsubmit = async (ev) => {
+      ev.preventDefault();
+      if (controller) {
+        controller.abort();
+        return;
+      }
+      controller = new AbortController();
+      $("#path").disabled = true;
+      $("button span").textContent = "Stop";
+      $("button svg").hidden = true;
+      $(".empty").hidden = true;
+      log.replaceChildren();
+      rows.clear();
+      $("#summary").textContent = $("#error").textContent = "";
+      pill.classList.add("busy");
+      pill.textContent = "Starting…";
+      try {
+        const res = await fetch("/organize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: $("#path").value }),
+          signal: controller.signal,
+        });
+        if (!res.ok) throw Error((await res.text()) || "Request refused");
+        let pending = "";
+        stage = "";
+        for await (const chunk of res.body.pipeThrough(
+          new TextDecoderStream(),
+        )) {
+          const lines = (pending + chunk).split("\n");
+          pending = lines.pop();
+          for (const line of lines) update(JSON.parse(line));
+        }
+        if (stage !== "Complete")
+          throw Error("Connection closed before verification.");
+      } catch (e) {
+        const stop = controller.signal.aborted;
+        pill.textContent = stop ? "Stopped" : "Incomplete";
+        $("#error").textContent =
+          (stop ? "Stopped by user." : e.message) +
+          " Completed changes remain on disk.";
+        for (const row of rows.values())
+          if (row.lastChild.textContent === "running")
+            row.lastChild.textContent = "unverified";
+      } finally {
+        controller = null;
+        $("#path").disabled = false;
+        $("button span").textContent = "Organize";
+        $("button svg").hidden = false;
+        pill.classList.remove("busy");
+      }
+    };
+  </script>
+</html>
